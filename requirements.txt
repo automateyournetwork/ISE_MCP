@@ -1,6 +1,7 @@
+fastmcp==4.1.2
+mcp==2.3.0
 pydantic
 python-dotenv
-fastmcp
 httpx
 aiocache
 aiolimiter
