@@ -195,16 +195,6 @@
         "FilterableFields": ["host", "port", "username"]
     },
     {
-        "URL": "/api/v1/system-settings/telemetry/transport-gateway",
-        "Name": "Telemetry Transport Gateway Settings",
-        "FilterableFields": []
-    },
-    {
-        "URL": "/api/v1/trustsec/sgacl/nbarapp/",
-        "Name": "TrustSec SGACL NBAR Apps",
-        "FilterableFields": ["name", "description"]
-    },
-    {
         "URL": "/api/v1/policy/device-admin/command-sets",
         "Name": "Device Admin Command Sets",
         "FilterableFields": ["name", "description"]

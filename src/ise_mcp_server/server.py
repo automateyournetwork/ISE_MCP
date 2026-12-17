@@ -61,7 +61,10 @@ class ISEMCPServer:
             self.mcp.add_tool(tool_info["function"])
             logger.info(f"✅ Registered rate limit management tool: {tool_info['name']}")
         
-        total_tools = len(api_tools_info) + len(cache_tools_info) + len(rate_limit_tools_info)
+        self.mcp.add_tool(self.tool_factory.create_ers_get_by_id_function(self.urls))
+        logger.info("✅ Registered tool: ers_get_by_id")
+
+        total_tools = len(api_tools_info) + len(cache_tools_info) + len(rate_limit_tools_info) + 1
         
         return total_tools
         

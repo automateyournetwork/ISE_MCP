@@ -2,6 +2,7 @@
 Factory for creating MCP tools from URL definitions.
 """
 from typing import Dict, Any, Callable, Awaitable, Type, List, Optional
+import re
 from pydantic import BaseModel, Field
 
 from ..api.client import ISEApiClient
@@ -16,6 +17,11 @@ from ..core.models import (
 )
 from ..core.utils import sanitize_tool_name, generate_tool_docstring
 from ..config.settings import logger, CATEGORY_RATE_LIMITS, GLOBAL_RATE_LIMIT, RATE_LIMIT_ENABLED
+
+_NODE_PLACEHOLDER = "{self.no_https_url}"
+_ID_RE = re.compile(r"[A-Za-z0-9-]{1,64}")
+_HOSTNAME_RE = re.compile(r"[A-Za-z0-9._-]{1,253}")
+
 
 class ToolFactory:
     """
@@ -78,13 +84,36 @@ class ToolFactory:
                 # Add remaining parameters
                 request_params.update(query_params)
             
-            # Call the API with auto-pagination and return the result
-            return await self.api_client.get(
-                api_url_path, 
-                request_params, 
-                auto_paginate=auto_paginate, 
-                use_cache=use_cache
-            )
+            async def fetch(path: str) -> Dict[str, Any]:
+                result = await self.api_client.get(
+                    path,
+                    request_params,
+                    auto_paginate=auto_paginate,
+                    use_cache=use_cache
+                )
+                # FastMCP 4.x requires structured content to be a dict.
+                return result if isinstance(result, dict) else {"response": result}
+
+            if _NODE_PLACEHOLDER not in api_url_path:
+                return await fetch(api_url_path)
+
+            # Node-scoped endpoints need an ISE node hostname.
+            hostname = request_params.pop('hostname', None)
+            if hostname is not None:
+                if not _HOSTNAME_RE.fullmatch(str(hostname)):
+                    return {"error": "hostname must contain only letters, digits, '.', '-' or '_'"}
+                hostnames = [str(hostname)]
+            else:
+                nodes = await self.api_client.get('/api/v1/deployment/node', {}, auto_paginate=True, use_cache=use_cache)
+                items = nodes.get('response', []) if isinstance(nodes, dict) else nodes
+                hostnames = [n['hostname'] for n in items
+                             if isinstance(n, dict) and _HOSTNAME_RE.fullmatch(str(n.get('hostname', '')))]
+                if not hostnames:
+                    return {"error": "No ISE nodes found; pass query_params={'hostname': '<node>'}"}
+            results = {}
+            for name in hostnames:
+                results[name] = await fetch(api_url_path.replace(_NODE_PLACEHOLDER, name))
+            return {"nodes": results}
         
         return tool_function
     
@@ -268,6 +297,26 @@ class ToolFactory:
         
         return rate_limit_config
     
+    def create_ers_get_by_id_function(self, url_entries):
+        """Create a read-only tool that fetches one ERS object by id."""
+        resources = sorted({m.group(1) for e in url_entries
+                            for m in [re.match(r"/ers/config/([a-z]+)", e.get("URL", ""))] if m})
+
+        async def ers_get_by_id(resource: str, id: str) -> Dict[str, Any]:
+            """
+            Get the full details of one ISE ERS object by id (for example a network device's IP and
+            groups). `resource` is one of the ERS resources this server lists, such as networkdevice,
+            endpoint, sgt, authorizationprofile or internaluser. Take `id` from a list tool's result.
+            """
+            if resource not in resources:
+                return {"error": "unknown ERS resource", "resources": resources}
+            if not _ID_RE.fullmatch(str(id)):
+                return {"error": "id must contain only letters, digits and '-'"}
+            result = await self.api_client.get(f"/ers/config/{resource}/{id}", {}, auto_paginate=False)
+            return result if isinstance(result, dict) else {"response": result}
+
+        return ers_get_by_id
+
     def create_rate_limit_info_function(self) -> Callable[[RateLimitInfoInput], Awaitable[Dict[str, Any]]]:
         """
         Create a function for getting rate limiting information.

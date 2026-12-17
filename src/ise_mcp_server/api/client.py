@@ -442,7 +442,7 @@ class ISEApiClient:
         global_info = {
             "max_rate": self.global_limiter.max_rate,
             "time_period": self.global_limiter.time_period,
-            "tokens_remaining": self.global_limiter._tokens  # Note: This is an internal attribute
+            "has_capacity": self.global_limiter.has_capacity()
         }
         
         # Get category rate limiter info
@@ -451,7 +451,7 @@ class ISEApiClient:
             category_info[category] = {
                 "max_rate": limiter.max_rate,
                 "time_period": limiter.time_period,
-                "tokens_remaining": limiter._tokens  # Note: This is an internal attribute
+                "has_capacity": limiter.has_capacity()
             }
         
         rate_limit_info = {

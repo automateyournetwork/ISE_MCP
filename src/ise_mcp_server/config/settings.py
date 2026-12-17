@@ -15,7 +15,8 @@ logger = logging.getLogger("ISEMCPServer")
 ISE_BASE = os.getenv("ISE_BASE")
 USERNAME = os.getenv("USERNAME")
 PASSWORD = os.getenv("PASSWORD")
-ISE_VERIFY_SSL_STR = os.getenv("ISE_VERIFY_SSL", "true").lower()
+ISE_VERIFY_SSL_RAW = os.getenv("ISE_VERIFY_SSL", "true")
+ISE_VERIFY_SSL_STR = ISE_VERIFY_SSL_RAW.lower()
 ISE_VERIFY_SSL: Union[bool, str] = True
 
 # Rate Limiting Settings
@@ -66,7 +67,7 @@ elif ISE_VERIFY_SSL_STR == "true":
     ISE_VERIFY_SSL = True
 else:
     # Path to CA bundle
-    ISE_VERIFY_SSL = ISE_VERIFY_SSL_STR
+    ISE_VERIFY_SSL = ISE_VERIFY_SSL_RAW
     logger.info(f"ℹ️ Using CA bundle at {ISE_VERIFY_SSL} for Cisco ISE API SSL verification.")
 
 # Validate critical settings
